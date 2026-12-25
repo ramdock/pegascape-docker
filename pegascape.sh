@@ -19,4 +19,8 @@ echo "  - DNS server: $HOST_IP:53 (UDP)"
 echo "  - Exploit server: $HOST_IP:8100"
 
 # Start the Pegascape Node.js applet
-node start.js --webapplet --ip "$HOST_IP"
+# Pegascape's REPL exits as soon as stdin closes (docker run -d), so keep it open
+if [ ! -t 0 ]; then
+    exec < <(exec tail -f /dev/null)
+fi
+exec node -r ./node-compat.js start.js --webapplet --ip "$HOST_IP"

@@ -1,18 +1,15 @@
 #!/bin/bash
 # Health check script for Pegascape container
 
-set -e
-
-# Check if the web interface is responding
-HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:80/ || echo "000")
-
-if [ "$HTTP_STATUS" -eq 200 ]; then
-    echo "✓ Web interface is healthy (HTTP $HTTP_STATUS)"
-    exit 0
-elif [ "$HTTP_STATUS" -eq 000 ]; then
-    echo "✗ Web interface is not responding"
-    exit 1
-else
-    echo "✗ Web interface returned HTTP $HTTP_STATUS"
-    exit 1
-fi
+# Check if the web interface is responding (uses Node, the image has no curl)
+exec node -e '
+const fail = (msg) => { console.log("✗ " + msg); process.exit(1); };
+require("http")
+    .get("http://127.0.0.1:80/", { timeout: 5000 }, (res) => {
+        if (res.statusCode !== 200) fail("Web interface returned HTTP " + res.statusCode);
+        console.log("✓ Web interface is healthy (HTTP 200)");
+        process.exit(0);
+    })
+    .on("timeout", () => fail("Web interface timed out"))
+    .on("error", () => fail("Web interface is not responding"));
+'
