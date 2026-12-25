@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Base image moved from the end-of-life `node:14.21.3-bullseye-slim` to `node:24-trixie-slim`, with `apt-get upgrade` applied in the runtime stage
+- npm dependencies now come from a locked, updated manifest (`deps/`): npm audit findings in Pegascape's original tree went from 143 to 5 (`ws`, `express`, `body-parser`, `lodash`, `minimist`, `xml2js`, etc. updated); `node-pty` and dev tooling are no longer installed
+- Pegascape is pinned to a fixed commit (`PEGASCAPE_REF`) for reproducible builds
+- Runtime image no longer ships npm, yarn, curl, git, python or a compiler
+- Container drops all Linux capabilities and runs under `tini`
+- GitHub Actions upgraded to current major versions
+
+### Fixed
+- Container reported `unhealthy` under Docker because `healthcheck.sh` required `curl`, which is not in the image; it now uses Node.js
+- Container exited immediately with `docker run -d` (without a TTY) because the Pegascape console closed with stdin; the startup script now keeps stdin open
+- CI test step ran against the previously published `latest` image after pushing; it now tests the freshly built image, waits for `healthy`, and runs before the push
+
 ### Added
 - Docker Compose support for easier deployment
 - Comprehensive Makefile with 15 management commands

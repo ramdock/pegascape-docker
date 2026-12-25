@@ -119,7 +119,8 @@ The container exposes three essential ports:
 ## Troubleshooting
 
 ### Container Behavior
-- **Container shows "Restarting" status**: This is normal behavior. Pegascape runs in an interactive mode and Docker's restart policy keeps it running. The application starts correctly and initializes all services.
+- **Container shows `unhealthy`**: The health check queries the web interface on port 80 with Node.js (the image ships without `curl`). Check `docker logs pegascape` and `docker inspect --format '{{json .State.Health}}' pegascape` for the failing reason.
+- **Container shows "Restarting" or exits right after `docker run -d`**: Pegascape's interactive console quits when its stdin closes. The startup script keeps stdin open automatically, so this should no longer happen; if it does, check the logs.
 
 ### Common Issues
 
@@ -146,8 +147,9 @@ This project has been enhanced with modern DevOps practices while maintaining fu
 
 ### Infrastructure
 - ✅ Multi-stage Docker build for optimized images
-- ✅ Node.js 14.21.3 maintained for Pegascape compatibility
-- ✅ Security hardening (non-root user, proper permissions)
+- ✅ Node.js 24 LTS on Debian 13 (trixie) with a pinned Pegascape revision
+- ✅ Up-to-date, locked npm dependencies (`deps/`) with dev tooling and the native `node-pty` module removed
+- ✅ Security hardening (non-root user, all capabilities dropped, `tini` init, no npm/yarn in the runtime image)
 - ✅ Health checks for container monitoring
 
 ### Management & Deployment
@@ -172,7 +174,9 @@ This project has been enhanced with modern DevOps practices while maintaining fu
 | `Makefile` | Management commands and automation |
 | `.env.example` | Environment configuration template |
 | `pegascape.sh` | Container startup script with validation |
-| `healthcheck.sh` | Container health validation script |
+| `healthcheck.sh` | Container health validation script (Node.js based) |
+| `node-compat.js` | Small shim so Pegascape's REPL history works on modern Node.js |
+| `deps/` | Updated `package.json` and `package-lock.json` used instead of Pegascape's |
 | `install.sh` | Automated setup and installation |
 | `monitor.sh` | Real-time monitoring script |
 | `test.sh` | Project validation test suite |
@@ -200,10 +204,12 @@ docker-compose up -d
 
 ## Security Considerations
 
-- The container runs as a non-root user for security
+- The container runs as a non-root user with all Linux capabilities dropped and `no-new-privileges`
 - Only essential ports are exposed
-- The image uses security best practices including read-only filesystem options
+- The runtime image is patched at build time (`apt-get upgrade`) and contains no npm, yarn or compiler
+- npm dependencies are installed from a lockfile (`deps/package-lock.json`); `npm audit` still reports advisories in `ip` and `elliptic` (no upstream fix, used by Pegascape only for the local IP lookup and a browserified bundle), so only expose this container on a trusted local network
 - Health checks ensure the service is running properly
+- To bump Pegascape, change the `PEGASCAPE_REF` build argument; to refresh dependencies, run `npm update` in `deps/` and commit the lockfile
 
 ## Contributing
 
